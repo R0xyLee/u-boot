@@ -99,6 +99,7 @@ static u32 load_elf_image_m_core_phdr(unsigned long addr, u32 *stack)
 
 int arch_auxiliary_core_up(u32 core_id, ulong addr)
 {
+	struct arm_smccc_res res;
 	u32 stack, pc;
 
 	if (!addr)
@@ -136,7 +137,8 @@ int arch_auxiliary_core_up(u32 core_id, ulong addr)
 
 	/* Enable MCU */
 	if (IS_ENABLED(CONFIG_IMX8M)) {
-		arm_smccc_smc(IMX_SIP_SRC, IMX_SIP_SRC_MCU_START, 0, 0, 0, 0, 0, 0, NULL);
+		arm_smccc_smc(IMX_SIP_SRC, IMX_SIP_SRC_MCU_START, 0, 0, 0, 0, 0, 0, &res);
+		return (int)res.a0;
 	} else {
 		clrsetbits_le32(SRC_BASE_ADDR + SRC_M4_REG_OFFSET,
 				SRC_M4C_NON_SCLR_RST_MASK, SRC_M4_ENABLE_MASK);
@@ -190,6 +192,10 @@ static int do_bootaux(struct cmd_tbl *cmdtp, int flag, int argc,
 		core = simple_strtoul(argv[2], NULL, 10);
 
 	up = arch_auxiliary_core_check_up(core);
+	if (up < 0) {
+		printf("Failed to query auxiliary core: %d\n", up);
+		return CMD_RET_FAILURE;
+	}
 	if (up) {
 		printf("## Auxiliary core is already up\n");
 		return CMD_RET_SUCCESS;
