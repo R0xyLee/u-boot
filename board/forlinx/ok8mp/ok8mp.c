@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0+
 
-#include <init.h>
+#include <abuf.h>
+#include <dm.h>
 #include <env.h>
+#include <fdt_support.h>
+#include <init.h>
 #include <net.h>
+#include <rng.h>
 #include <stdio.h>
 #include <asm/arch/clock.h>
 #include <asm/arch/imx-regs.h>
@@ -30,6 +34,28 @@ int checkboard(void)
 
 	return 0;
 }
+
+#if IS_ENABLED(CONFIG_BOARD_RNG_SEED)
+int board_rng_seed(struct abuf *buf)
+{
+	struct udevice *dev;
+	int ret;
+
+	ret = uclass_get_device(UCLASS_RNG, 0, &dev);
+	if (ret)
+		return ret;
+
+	if (!abuf_realloc(buf, 64))
+		return -ENOMEM;
+
+	/* Each boot needs fresh entropy from the CAAM RNG. */
+	ret = dm_rng_read(dev, abuf_data(buf), abuf_size(buf));
+	if (ret)
+		abuf_uninit(buf);
+
+	return ret;
+}
+#endif
 
 static int ok8mp_setup_mac(int index)
 {
